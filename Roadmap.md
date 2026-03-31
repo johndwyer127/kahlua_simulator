@@ -10,7 +10,7 @@ MVP - Complete
 
 Phase 1 - Kahlua comes alive
 
-[]Richer animations
+✓ Richer animations
 
 Add: grooming (licking paw, washing face), slow blink, loaf pose, stretch on wake, kneading, zoomie sprint burst. Blend tree so transitions feel smooth.
 
@@ -89,7 +89,6 @@ Rare drop or shop purchase. Kahlua enters a silly catnip state — rolling, flop
 []Grooming tools
 
 Brush Kahlua with a slicker brush — sparkle effect, purring, affection boost. Neglecting grooming over time shows slightly messier fur texture.
-
 
 
 

@@ -50,10 +50,14 @@ export class PlayerController {
 
   private setupKeys(): void {
     document.addEventListener('keydown', (e) => {
+      if (this.isTypingIntoInput(e.target)) return
       this.keys[e.code] = true
       if (e.code === 'KeyC') this.crouching = !this.crouching
     })
-    document.addEventListener('keyup', (e) => { this.keys[e.code] = false })
+    document.addEventListener('keyup', (e) => {
+      if (this.isTypingIntoInput(e.target)) return
+      this.keys[e.code] = false
+    })
   }
 
   private onMouseMove(e: MouseEvent): void {
@@ -87,5 +91,9 @@ export class PlayerController {
     const targetHeight = this.crouching ? PLAYER_CROUCH_HEIGHT : PLAYER_EYE_HEIGHT
     this.currentEyeHeight = lerp(this.currentEyeHeight, targetHeight, 8 * dt)
     this.camera.position.y = this.currentEyeHeight
+  }
+
+  private isTypingIntoInput(target: EventTarget | null): boolean {
+    return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
   }
 }

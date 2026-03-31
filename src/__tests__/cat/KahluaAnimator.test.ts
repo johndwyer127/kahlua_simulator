@@ -105,6 +105,14 @@ describe('KahluaAnimator — walk cycle', () => {
     // FL: sin(t*freq)*0.45, BR: sin(t*freq)*0.40 — same sign
     expect(Math.sign(nodes.legGroupFL.rotation.x)).toBe(Math.sign(nodes.legGroupBR.rotation.x))
   })
+
+  it('uses a larger leg amplitude while walking_zoom', () => {
+    const walking = makeAnimator()
+    const zoom = makeAnimator()
+    walking.animator.update(0.5, 'walking', 0.6)
+    zoom.animator.update(0.5, 'walking_zoom', 1.8)
+    expect(Math.abs(zoom.nodes.legGroupFL.rotation.x)).toBeGreaterThan(Math.abs(walking.nodes.legGroupFL.rotation.x))
+  })
 })
 
 describe('KahluaAnimator — legs return to rest', () => {
@@ -140,6 +148,48 @@ describe('KahluaAnimator — sit lerp', () => {
   })
 })
 
+describe('KahluaAnimator — richer poses', () => {
+  it('loaf lowers root.position.y more deeply than sit', () => {
+    const { animator, nodes } = makeAnimator()
+    for (let i = 0; i < 120; i++) animator.update(0.016, 'idle_loaf')
+    expect(nodes.root.position.y).toBeLessThan(-0.09)
+  })
+
+  it('loaf tucks front legs more than sit', () => {
+    const sit = makeAnimator()
+    const loaf = makeAnimator()
+    for (let i = 0; i < 120; i++) sit.animator.update(0.016, 'idle_sit')
+    for (let i = 0; i < 120; i++) loaf.animator.update(0.016, 'idle_loaf')
+    expect(loaf.nodes.legGroupFL.rotation.x).toBeLessThan(sit.nodes.legGroupFL.rotation.x)
+  })
+
+  it('groom raises the front-right paw and tilts the head', () => {
+    const { animator, nodes } = makeAnimator()
+    for (let i = 0; i < 120; i++) animator.update(0.016, 'idle_groom')
+    expect(nodes.legGroupFR.rotation.x).toBeLessThan(-1.0)
+    expect(nodes.headGroup.rotation.z).toBeLessThan(0)
+  })
+
+  it('stretch lengthens the body and reaches the front legs forward', () => {
+    const { animator, nodes } = makeAnimator()
+    for (let i = 0; i < 45; i++) animator.update(0.016, 'stretching')
+    expect(nodes.body.scale.z).toBeGreaterThan(0.28)
+    expect(nodes.legGroupFL.rotation.x).toBeGreaterThan(0.3)
+  })
+
+  it('kneading alternates front leg pressure while seated', () => {
+    const { animator, nodes } = makeAnimator()
+    let sawDifferent = false
+    for (let i = 0; i < 180; i++) {
+      animator.update(0.016, 'idle_knead')
+      if (Math.abs(nodes.legGroupFL.rotation.x - nodes.legGroupFR.rotation.x) > 0.1) {
+        sawDifferent = true
+      }
+    }
+    expect(sawDifferent).toBe(true)
+  })
+})
+
 describe('KahluaAnimator — blink', () => {
   it('eye scale drops below 1 during the blink close phase', () => {
     // Force nextBlink = 3 by mocking Math.random → 0 before construction
@@ -172,5 +222,18 @@ describe('KahluaAnimator — blink', () => {
     animator.update(3.01, 'idle_stand')  // trigger close phase
     animator.update(0.10, 'idle_stand')  // p >= 1 → setEyeOpen(0) called
     expect(nodes.eyeIrisLeft.scale.y).toBeGreaterThanOrEqual(0.05)
+  })
+
+  it('slow blink stays more open after 0.1s than a fast blink', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const fast = makeAnimator()
+    const slow = makeAnimator()
+
+    fast.animator.update(3.01, 'idle_stand')
+    slow.animator.update(3.01, 'idle_loaf')
+    fast.animator.update(0.10, 'idle_stand')
+    slow.animator.update(0.10, 'idle_loaf')
+
+    expect(slow.nodes.eyeIrisLeft.scale.y).toBeGreaterThan(fast.nodes.eyeIrisLeft.scale.y)
   })
 })

@@ -1,9 +1,17 @@
 import * as THREE from 'three'
-import { CAT_WAYPOINTS, CAT_WALK_SPEED } from '../constants'
+import { CAT_STRETCH_DURATION, CAT_WAYPOINTS, CAT_WALK_SPEED, CAT_ZOOM_SPEED } from '../constants'
 import { randomRange, lerpAngle } from '../utils/MathUtils'
 import { AnimState } from './KahluaAnimator'
 
-type CatState = 'idle_stand' | 'idle_sit' | 'walking'
+type CatState =
+  | 'idle_stand'
+  | 'idle_sit'
+  | 'idle_loaf'
+  | 'idle_groom'
+  | 'idle_knead'
+  | 'stretching'
+  | 'walking'
+  | 'walking_zoom'
 
 export class KahluaAI {
   state: CatState = 'idle_stand'
@@ -15,6 +23,7 @@ export class KahluaAI {
   private stateTimeout = randomRange(3, 8)
   private targetWaypoint: THREE.Vector3 | null = null
   private waypointIdx = 0
+  private kneadCheckDone = false
 
   constructor(startX = 0, startZ = 0) {
     this.position = new THREE.Vector3(startX, 0, startZ)
@@ -29,16 +38,56 @@ export class KahluaAI {
         this.currentSpeed = 0
         if (this.timer >= this.stateTimeout) {
           const roll = Math.random()
-          if (roll < 0.30) {
+          if (roll < 0.22) {
             this.transition('idle_sit', randomRange(5, 20))
+          } else if (roll < 0.32) {
+            this.transition('idle_loaf', randomRange(8, 25))
+          } else if (roll < 0.42) {
+            this.transition('idle_groom', randomRange(4, 10))
           } else {
             this.pickNextWaypoint()
-            this.transition('walking', 30)  // generous timeout
+            const zoomRoll = Math.random()
+            this.transition(zoomRoll < 0.05 ? 'walking_zoom' : 'walking', zoomRoll < 0.05 ? 12 : 30)
           }
         }
         break
 
       case 'idle_sit':
+        this.currentSpeed = 0
+        if (!this.kneadCheckDone && this.timer >= 2.0) {
+          this.kneadCheckDone = true
+          if (Math.random() < 0.15) {
+            this.transition('idle_knead', randomRange(4, 10))
+            break
+          }
+        }
+        if (this.timer >= this.stateTimeout) {
+          this.transition('stretching', CAT_STRETCH_DURATION + 0.1)
+        }
+        break
+
+      case 'idle_loaf':
+        this.currentSpeed = 0
+        if (this.timer >= this.stateTimeout) {
+          this.transition('stretching', CAT_STRETCH_DURATION + 0.1)
+        }
+        break
+
+      case 'idle_groom':
+        this.currentSpeed = 0
+        if (this.timer >= this.stateTimeout) {
+          this.transition('idle_stand', randomRange(2, 5))
+        }
+        break
+
+      case 'idle_knead':
+        this.currentSpeed = 0
+        if (this.timer >= this.stateTimeout) {
+          this.transition('idle_sit', randomRange(5, 15))
+        }
+        break
+
+      case 'stretching':
         this.currentSpeed = 0
         if (this.timer >= this.stateTimeout) {
           this.transition('idle_stand', randomRange(2, 5))
@@ -46,10 +95,13 @@ export class KahluaAI {
         break
 
       case 'walking':
+      case 'walking_zoom':
         if (this.targetWaypoint) {
           const toTarget = this.targetWaypoint.clone().sub(this.position)
           toTarget.y = 0
           const dist = toTarget.length()
+          const speed = this.state === 'walking_zoom' ? CAT_ZOOM_SPEED : CAT_WALK_SPEED
+          const turnRate = this.state === 'walking_zoom' ? 8.0 : 4.0
 
           if (dist < 0.15) {
             // Arrived
@@ -58,13 +110,13 @@ export class KahluaAI {
           } else {
             // Move toward waypoint
             const dir = toTarget.normalize()
-            const move = Math.min(CAT_WALK_SPEED * dt, dist)
+            const move = Math.min(speed * dt, dist)
             this.position.addScaledVector(dir, move)
-            this.currentSpeed = CAT_WALK_SPEED
+            this.currentSpeed = speed
 
             // Smooth rotation to face direction of travel
             const targetAngle = Math.atan2(dir.x, dir.z)
-            this.facingAngle = lerpAngle(this.facingAngle, targetAngle, 4.0 * dt)
+            this.facingAngle = lerpAngle(this.facingAngle, targetAngle, turnRate * dt)
           }
         } else {
           this.transition('idle_stand', randomRange(3, 8))
@@ -84,6 +136,7 @@ export class KahluaAI {
     this.state = next
     this.timer = 0
     this.stateTimeout = timeout
+    this.kneadCheckDone = false
   }
 
   private pickNextWaypoint(): void {

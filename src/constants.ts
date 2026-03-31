@@ -12,6 +12,10 @@ export const MOUSE_SENSITIVITY = 0.002
 
 // Cat
 export const CAT_WALK_SPEED = 0.6
+export const CAT_ZOOM_SPEED = 1.8
+export const CAT_STRETCH_DURATION = 1.5
+export const CAT_SLOW_BLINK_T = 0.30
+export const CAT_FAST_BLINK_T = 0.06
 
 // Colors — room
 export const COLOR_FLOOR        = 0xC8A96E

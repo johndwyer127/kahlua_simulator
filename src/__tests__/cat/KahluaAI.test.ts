@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as THREE from 'three'
 import { KahluaAI } from '../../cat/KahluaAI'
-import { CAT_WALK_SPEED, CAT_WAYPOINTS } from '../../constants'
+import { CAT_STRETCH_DURATION, CAT_WALK_SPEED, CAT_WAYPOINTS, CAT_ZOOM_SPEED } from '../../constants'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -13,7 +13,19 @@ function mockRandom(...values: number[]): void {
 }
 
 // Force AI into a known state without relying on random transitions
-function forceState(ai: KahluaAI, state: 'idle_stand' | 'idle_sit' | 'walking', timeout = 100): void {
+function forceState(
+  ai: KahluaAI,
+  state:
+    | 'idle_stand'
+    | 'idle_sit'
+    | 'idle_loaf'
+    | 'idle_groom'
+    | 'idle_knead'
+    | 'stretching'
+    | 'walking'
+    | 'walking_zoom',
+  timeout = 100,
+): void {
   ;(ai as any).state = state
   ;(ai as any).timer = 0
   ;(ai as any).stateTimeout = timeout
@@ -46,7 +58,16 @@ describe('KahluaAI — update return value', () => {
   it('returns a valid AnimState string', () => {
     const ai = new KahluaAI()
     const result = ai.update(0.016)
-    expect(['idle_stand', 'idle_sit', 'walking']).toContain(result)
+    expect([
+      'idle_stand',
+      'idle_sit',
+      'idle_loaf',
+      'idle_groom',
+      'idle_knead',
+      'stretching',
+      'walking',
+      'walking_zoom',
+    ]).toContain(result)
   })
 })
 
@@ -58,12 +79,13 @@ describe('KahluaAI — idle_stand transitions', () => {
   //   #3: transition roll
   //   #4: pickNextWaypoint (if walking)
 
-  it('transitions to walking when timer exceeds timeout and roll >= 0.30', () => {
+  it('transitions to walking when timer exceeds timeout and roll stays in walk branch', () => {
     mockRandom(
       0,     // #1: stateTimeout → randomRange(3,8) = 3 + 0*(8-3) = 3
       0.5,   // #2: waypointIdx = floor(0.5 * 10) = 5
-      0.9,   // #3: transition roll ≥ 0.30 → walking
+      0.9,   // #3: transition roll → walking branch
       0.1,   // #4: pickNextWaypoint → floor(0.1 * 10) = 1 (≠ 5 ✓)
+      0.9,   // #5: zoom roll -> regular walking
     )
     const ai = new KahluaAI()
     ai.update(3.01)           // fires the transition
@@ -73,18 +95,18 @@ describe('KahluaAI — idle_stand transitions', () => {
   })
 
   it('sets a non-null targetWaypoint when transitioning to walking', () => {
-    mockRandom(0, 0.5, 0.9, 0.1)
+    mockRandom(0, 0.5, 0.9, 0.1, 0.9)
     const ai = new KahluaAI()
     ai.update(3.01)
     expect((ai as any).targetWaypoint).not.toBeNull()
     expect((ai as any).targetWaypoint).toBeInstanceOf(THREE.Vector3)
   })
 
-  it('transitions to idle_sit when roll < 0.30', () => {
+  it('transitions to idle_sit when roll < 0.22', () => {
     mockRandom(
       0,     // #1: stateTimeout → 3
       0.5,   // #2: waypointIdx → 5
-      0.29,  // #3: transition roll < 0.30 → idle_sit
+      0.21,  // #3: transition roll < 0.22 → idle_sit
     )
     const ai = new KahluaAI()
     ai.update(3.01)
@@ -92,17 +114,38 @@ describe('KahluaAI — idle_stand transitions', () => {
   })
 
   it('keeps currentSpeed at 0 during idle_sit', () => {
-    mockRandom(0, 0.5, 0.29)
+    mockRandom(0, 0.5, 0.21)
     const ai = new KahluaAI()
     ai.update(3.01)
     ai.update(0.016)
     expect(ai.currentSpeed).toBe(0)
   })
+
+  it('transitions to idle_loaf when roll is in the loaf band', () => {
+    mockRandom(0, 0.5, 0.25)
+    const ai = new KahluaAI()
+    ai.update(3.01)
+    expect(ai.state).toBe('idle_loaf')
+  })
+
+  it('transitions to idle_groom when roll is in the groom band', () => {
+    mockRandom(0, 0.5, 0.35)
+    const ai = new KahluaAI()
+    ai.update(3.01)
+    expect(ai.state).toBe('idle_groom')
+  })
+
+  it('transitions to walking_zoom on a low secondary roll', () => {
+    mockRandom(0, 0.5, 0.8, 0.1, 0.01)
+    const ai = new KahluaAI()
+    ai.update(3.01)
+    expect(ai.state).toBe('walking_zoom')
+  })
 })
 
 describe('KahluaAI — walking state', () => {
   it('moves position toward targetWaypoint each frame', () => {
-    mockRandom(0, 0.5, 0.9, 0.0)  // stateTimeout→3, waypointIdx→5, roll→walk, newIdx→0
+    mockRandom(0, 0.5, 0.9, 0.0, 0.9)  // stateTimeout→3, waypointIdx→5, roll→walk, newIdx→0, no zoom
     const ai = new KahluaAI()
     ai.update(3.01)  // transition to walking
 
@@ -114,7 +157,7 @@ describe('KahluaAI — walking state', () => {
   })
 
   it('updates facingAngle when walking toward a waypoint', () => {
-    mockRandom(0, 0.5, 0.9, 0.0)
+    mockRandom(0, 0.5, 0.9, 0.0, 0.9)
     const ai = new KahluaAI()
     ai.update(3.01)  // transition to walking
 
@@ -159,12 +202,12 @@ describe('KahluaAI — walking state', () => {
 })
 
 describe('KahluaAI — idle_sit state', () => {
-  it('returns to idle_stand after sit timeout expires', () => {
+  it('transitions to stretching after sit timeout expires', () => {
     const ai = new KahluaAI()
     forceState(ai, 'idle_sit', 1.0)
 
     ai.update(1.01)
-    expect(ai.state).toBe('idle_stand')
+    expect(ai.state).toBe('stretching')
   })
 
   it('keeps currentSpeed at 0 during idle_sit', () => {
@@ -172,6 +215,104 @@ describe('KahluaAI — idle_sit state', () => {
     forceState(ai, 'idle_sit', 100)
     ai.update(0.016)
     expect(ai.currentSpeed).toBe(0)
+  })
+
+  it('can transition into idle_knead after 2 seconds on a low knead roll', () => {
+    mockRandom(0.5, 0.5, 0.1)
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_sit', 100)
+    ai.update(2.01)
+    expect(ai.state).toBe('idle_knead')
+  })
+
+  it('does not enter idle_knead when the knead roll fails', () => {
+    mockRandom(0.5, 0.5, 0.9)
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_sit', 100)
+    ai.update(2.01)
+    expect(ai.state).toBe('idle_sit')
+  })
+
+  it('only checks for kneading once per sit session', () => {
+    mockRandom(0.5, 0.5, 0.9, 0.1)
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_sit', 100)
+    ai.update(2.01)
+    ai.update(1.0)
+    expect(ai.state).toBe('idle_sit')
+  })
+})
+
+describe('KahluaAI — stretching and idle variants', () => {
+  it('transitions from loaf to stretching on timeout', () => {
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_loaf', 1.0)
+    ai.update(1.01)
+    expect(ai.state).toBe('stretching')
+  })
+
+  it('returns to idle_stand after stretching completes', () => {
+    const ai = new KahluaAI()
+    forceState(ai, 'stretching', CAT_STRETCH_DURATION + 0.1)
+    ai.update(CAT_STRETCH_DURATION + 0.11)
+    expect(ai.state).toBe('idle_stand')
+  })
+
+  it('keeps currentSpeed at 0 while stretching', () => {
+    const ai = new KahluaAI()
+    forceState(ai, 'stretching', 100)
+    ai.update(0.25)
+    expect(ai.currentSpeed).toBe(0)
+  })
+
+  it('returns from idle_groom to idle_stand on timeout', () => {
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_groom', 1.0)
+    ai.update(1.01)
+    expect(ai.state).toBe('idle_stand')
+  })
+
+  it('returns from idle_knead to idle_sit on timeout', () => {
+    const ai = new KahluaAI()
+    forceState(ai, 'idle_knead', 1.0)
+    ai.update(1.01)
+    expect(ai.state).toBe('idle_sit')
+  })
+})
+
+describe('KahluaAI — walking_zoom state', () => {
+  it('uses CAT_ZOOM_SPEED while moving', () => {
+    const ai = new KahluaAI()
+    const [wx, wz] = CAT_WAYPOINTS[0]
+    ai.position.set(wx + 1, 0, wz)
+    ;(ai as any).targetWaypoint = new THREE.Vector3(wx, 0, wz)
+    forceState(ai, 'walking_zoom')
+
+    ai.update(0.016)
+    expect(ai.currentSpeed).toBe(CAT_ZOOM_SPEED)
+  })
+
+  it('moves position toward the waypoint', () => {
+    const ai = new KahluaAI()
+    const [wx, wz] = CAT_WAYPOINTS[0]
+    ai.position.set(wx + 1, 0, wz)
+    ;(ai as any).targetWaypoint = new THREE.Vector3(wx, 0, wz)
+    forceState(ai, 'walking_zoom')
+
+    const before = ai.position.clone()
+    ai.update(0.016)
+    expect(ai.position.distanceTo(before)).toBeGreaterThan(0)
+  })
+
+  it('arrives back to idle_stand when near the target', () => {
+    const ai = new KahluaAI()
+    const [wx, wz] = CAT_WAYPOINTS[0]
+    ai.position.set(wx + 0.1, 0, wz)
+    ;(ai as any).targetWaypoint = new THREE.Vector3(wx, 0, wz)
+    forceState(ai, 'walking_zoom')
+
+    ai.update(0.016)
+    expect(ai.state).toBe('idle_stand')
   })
 })
 

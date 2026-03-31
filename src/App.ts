@@ -4,6 +4,7 @@ import { World } from './world/World'
 import { PlayerController } from './player/PlayerController'
 import { CollisionWorld } from './collision/CollisionWorld'
 import { Kahlua } from './cat/Kahlua'
+import { AnimationDebugPanel } from './dev/AnimationDebugPanel'
 
 export class App {
   private renderer: Renderer
@@ -35,6 +36,7 @@ export class App {
       this.collision,
       this.renderer.domElement
     )
+    new AnimationDebugPanel((state) => this.kahlua.setDebugState(state))
 
     window.addEventListener('resize', () => this.onResize())
   }
