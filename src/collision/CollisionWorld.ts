@@ -1,0 +1,48 @@
+import * as THREE from 'three'
+
+export class CollisionWorld {
+  private boxes: THREE.Box3[] = []
+
+  addBox(box: THREE.Box3): void {
+    this.boxes.push(box.clone())
+  }
+
+  addMesh(mesh: THREE.Mesh): void {
+    const box = new THREE.Box3().setFromObject(mesh)
+    this.boxes.push(box)
+  }
+
+  /**
+   * Simple axis-separated AABB sweep for a sphere (radius) moving by delta.
+   * Resolves X and Z independently — sufficient for first-person room navigation.
+   */
+  sweep(origin: THREE.Vector3, radius: number, delta: THREE.Vector3): THREE.Vector3 {
+    const result = delta.clone()
+
+    // Player bounding box at proposed position
+    const playerBox = new THREE.Box3(
+      new THREE.Vector3(origin.x - radius, origin.y - 0.1, origin.z - radius),
+      new THREE.Vector3(origin.x + radius, origin.y + 1.8,  origin.z + radius)
+    )
+
+    // Try X
+    const boxX = playerBox.clone().translate(new THREE.Vector3(result.x, 0, 0))
+    for (const b of this.boxes) {
+      if (boxX.intersectsBox(b)) {
+        result.x = 0
+        break
+      }
+    }
+
+    // Try Z
+    const boxZ = playerBox.clone().translate(new THREE.Vector3(0, 0, result.z))
+    for (const b of this.boxes) {
+      if (boxZ.intersectsBox(b)) {
+        result.z = 0
+        break
+      }
+    }
+
+    return result
+  }
+}
