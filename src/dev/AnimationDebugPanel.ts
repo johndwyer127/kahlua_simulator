@@ -20,8 +20,14 @@ export const DEBUG_ANIMATION_OPTIONS: DebugAnimationOption[] = [
 
 export class AnimationDebugPanel {
   private root: HTMLDivElement
+  private header: HTMLDivElement
+  private badge: HTMLButtonElement
+  private title: HTMLDivElement
   private input: HTMLInputElement
   private status: HTMLDivElement
+  private body: HTMLDivElement
+  private toggleButton: HTMLButtonElement
+  private collapsed = false
 
   constructor(onSelect: (state: AnimState | null) => void) {
     this.root = document.createElement('div')
@@ -42,18 +48,67 @@ export class AnimationDebugPanel {
     this.root.style.lineHeight = '1.45'
     this.root.style.pointerEvents = 'auto'
 
-    const title = document.createElement('div')
-    title.textContent = 'Animation QA'
-    title.style.fontSize = '13px'
-    title.style.fontWeight = '700'
-    title.style.marginBottom = '8px'
-    this.root.appendChild(title)
+    this.badge = document.createElement('button')
+    this.badge.type = 'button'
+    this.badge.textContent = 'QA'
+    this.badge.setAttribute('aria-label', 'Expand animation QA panel')
+    this.badge.style.display = 'none'
+    this.badge.style.width = '34px'
+    this.badge.style.height = '34px'
+    this.badge.style.padding = '0'
+    this.badge.style.borderRadius = '999px'
+    this.badge.style.border = '1px solid rgba(255,255,255,0.18)'
+    this.badge.style.background = 'rgba(255,255,255,0.08)'
+    this.badge.style.color = 'inherit'
+    this.badge.style.fontFamily = 'inherit'
+    this.badge.style.fontSize = '11px'
+    this.badge.style.fontWeight = '700'
+    this.badge.style.letterSpacing = '0.08em'
+    this.badge.style.cursor = 'pointer'
+    this.badge.style.alignItems = 'center'
+    this.badge.style.justifyContent = 'center'
+    this.badge.style.boxShadow = '0 6px 16px rgba(0,0,0,0.22)'
+
+    this.title = document.createElement('div')
+    this.title.textContent = 'Animation QA'
+    this.title.style.fontSize = '13px'
+    this.title.style.fontWeight = '700'
+
+    this.toggleButton = document.createElement('button')
+    this.toggleButton.type = 'button'
+    this.toggleButton.textContent = '^'
+    this.toggleButton.setAttribute('aria-expanded', 'true')
+    this.toggleButton.setAttribute('aria-label', 'Collapse animation QA panel')
+    this.toggleButton.style.width = '24px'
+    this.toggleButton.style.height = '24px'
+    this.toggleButton.style.padding = '0'
+    this.toggleButton.style.borderRadius = '999px'
+    this.toggleButton.style.border = '1px solid rgba(255,255,255,0.16)'
+    this.toggleButton.style.background = 'rgba(255,255,255,0.08)'
+    this.toggleButton.style.color = 'inherit'
+    this.toggleButton.style.fontSize = '11px'
+    this.toggleButton.style.fontWeight = '700'
+    this.toggleButton.style.lineHeight = '1'
+    this.toggleButton.style.cursor = 'pointer'
+
+    this.header = document.createElement('div')
+    this.header.style.display = 'flex'
+    this.header.style.alignItems = 'center'
+    this.header.style.justifyContent = 'space-between'
+    this.header.style.gap = '8px'
+    this.header.style.marginBottom = '8px'
+    this.header.appendChild(this.title)
+    this.header.appendChild(this.toggleButton)
+    this.root.appendChild(this.badge)
+    this.root.appendChild(this.header)
+
+    this.body = document.createElement('div')
 
     const help = document.createElement('div')
     help.textContent = 'Type a number and press Enter.'
     help.style.marginBottom = '8px'
     help.style.opacity = '0.82'
-    this.root.appendChild(help)
+    this.body.appendChild(help)
 
     this.input = document.createElement('input')
     this.input.type = 'number'
@@ -70,12 +125,12 @@ export class AnimationDebugPanel {
     this.input.style.border = '1px solid rgba(255,255,255,0.16)'
     this.input.style.background = 'rgba(255,255,255,0.08)'
     this.input.style.color = 'inherit'
-    this.root.appendChild(this.input)
+    this.body.appendChild(this.input)
 
     this.status = document.createElement('div')
     this.status.style.marginBottom = '8px'
     this.status.style.color = '#9FE3BF'
-    this.root.appendChild(this.status)
+    this.body.appendChild(this.status)
 
     const list = document.createElement('div')
     list.style.display = 'grid'
@@ -93,7 +148,7 @@ export class AnimationDebugPanel {
       list.appendChild(label)
     }
 
-    this.root.appendChild(list)
+    this.body.appendChild(list)
 
     const applySelection = (): void => {
       const option = DEBUG_ANIMATION_OPTIONS.find((entry) => entry.id === Number(this.input.value))
@@ -115,12 +170,43 @@ export class AnimationDebugPanel {
     this.input.addEventListener('keyup', (event) => event.stopPropagation())
     this.input.addEventListener('input', (event) => event.stopPropagation())
     this.input.addEventListener('click', (event) => event.stopPropagation())
+    this.toggleButton.addEventListener('click', (event) => {
+      event.stopPropagation()
+      this.collapsed = !this.collapsed
+      this.syncCollapsedState()
+    })
+    this.badge.addEventListener('click', (event) => {
+      event.stopPropagation()
+      this.collapsed = false
+      this.syncCollapsedState()
+    })
 
     this.root.addEventListener('keydown', (event) => event.stopPropagation())
     this.root.addEventListener('keyup', (event) => event.stopPropagation())
     this.root.addEventListener('click', (event) => event.stopPropagation())
 
+    this.root.appendChild(this.body)
     document.body.appendChild(this.root)
     applySelection()
+    this.syncCollapsedState()
+  }
+
+  private syncCollapsedState(): void {
+    this.body.style.display = this.collapsed ? 'none' : 'block'
+    this.header.style.display = this.collapsed ? 'none' : 'flex'
+    this.badge.style.display = this.collapsed ? 'flex' : 'none'
+    this.root.style.width = this.collapsed ? '34px' : '260px'
+    this.root.style.padding = this.collapsed ? '0' : '12px'
+    this.root.style.borderRadius = this.collapsed ? '999px' : '10px'
+    this.root.style.background = this.collapsed ? 'rgba(18, 18, 22, 0.68)' : 'rgba(18, 18, 22, 0.82)'
+    this.root.style.border = this.collapsed
+      ? '1px solid rgba(255,255,255,0.14)'
+      : '1px solid rgba(255,255,255,0.2)'
+    this.toggleButton.textContent = this.collapsed ? 'v' : '^'
+    this.toggleButton.setAttribute('aria-expanded', this.collapsed ? 'false' : 'true')
+    this.toggleButton.setAttribute(
+      'aria-label',
+      this.collapsed ? 'Expand animation QA panel' : 'Collapse animation QA panel',
+    )
   }
 }
