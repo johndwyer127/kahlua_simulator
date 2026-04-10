@@ -18,7 +18,7 @@ export class Kahlua {
     this.group.castShadow = true
 
     // Start near the center-ish of the room
-    this.group.position.set(0, 0, 0)
+    this.group.position.set(0, 0.21, 0)
 
     this.animator = new KahluaAnimator(this.nodes)
     this.ai = new KahluaAI(0, 0)

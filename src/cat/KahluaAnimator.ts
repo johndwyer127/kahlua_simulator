@@ -134,10 +134,12 @@ export class KahluaAnimator {
     }
   }
 
+  private readonly standY = 0.21
+
   private applySit(amount: number): void {
     const n = this.nodes
     // Lower the whole cat, tuck legs
-    n.root.position.y = lerp(0, -0.08, amount)
+    n.root.position.y = lerp(this.standY, this.standY - 0.08, amount)
 
     const tuck = amount * 0.5
     n.legGroupFL.rotation.x = lerp(n.legGroupFL.rotation.x, -tuck, 0.15)
@@ -155,7 +157,7 @@ export class KahluaAnimator {
     if (amount <= 0.001) return
 
     const n = this.nodes
-    n.root.position.y = lerp(0, -0.11, amount)
+    n.root.position.y = lerp(this.standY, this.standY - 0.11, amount)
     n.bodyGroup.position.y = lerp(n.bodyGroup.position.y, lerp(0.22, 0.19, amount), 0.12)
     n.legGroupFL.rotation.x = lerp(0, -0.7, amount)
     n.legGroupFR.rotation.x = lerp(0, -0.7, amount)
@@ -172,8 +174,8 @@ export class KahluaAnimator {
     if (amount <= 0.001) return
 
     const n = this.nodes
-    let frontRightX = lerp(0, -1.4, amount)
-    if (amount > 0.8) frontRightX += Math.sin(t * 3.5) * 0.25
+    let frontRightX = lerp(0, -0.9, amount)
+    if (amount > 0.8) frontRightX += Math.sin(t * 3.5) * 0.15
     n.legGroupFR.rotation.x = frontRightX
     n.legGroupFR.rotation.z = lerp(0, -0.3, amount)
     n.headGroup.rotation.z = lerp(0, -0.18, amount)

@@ -34,6 +34,12 @@ Tests live in `src/__tests__/`, mirroring the `src/` structure:
 - Access private fields/methods via `(instance as any).field` when setting up known state
 - Three.js geometry classes (`Vector3`, `Box3`, `Group`, `Mesh`, etc.) work in Node without WebGL — use them freely in tests
 
+## Visual debugging
+
+For visual/animation bugs, **implement the most obvious fix first, then test visually** — do not attempt to prove correctness analytically through coordinate math. If unsure whether a value looks right, ask for permission to run `npm run dev` and open the browser to check.
+
+`npm run dev` starts the dev server at `localhost:3000`. After applying a fix, run the server, observe the result, and iterate. One focused visual test is faster and more reliable than extended static analysis.
+
 ## Roadmap
 The project roadmap, with phases and features for each phrase, with detailed descriptions of each feature is located at `src/roadmap.md`. When starting a new feature for the first time, challenge yourself to ask clarifying questions about the implementation. Update this as features are completed.
 
