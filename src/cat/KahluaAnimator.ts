@@ -1,6 +1,7 @@
 import { KahluaNodes } from './KahluaGeometry'
 import { lerp, randomRange } from '../utils/MathUtils'
 import { CAT_FAST_BLINK_T, CAT_SLOW_BLINK_T, CAT_STRETCH_DURATION } from '../constants'
+import { TouchZone } from './KahluaInteraction'
 
 export type AnimState =
   | 'idle_stand'
@@ -11,6 +12,8 @@ export type AnimState =
   | 'stretching'
   | 'walking'
   | 'walking_zoom'
+  | 'pet_happy'
+  | 'pet_swipe'
 
 export class KahluaAnimator {
   private nodes: KahluaNodes
@@ -29,6 +32,7 @@ export class KahluaAnimator {
   private stretchTimer = 0
   private kneadTimer = 0
   private prevState: AnimState = 'idle_stand'
+  private blinkForcedSlow = false
 
   // Leg rest positions (for resetting between walks)
   private readonly legRestRot = 0
@@ -37,7 +41,7 @@ export class KahluaAnimator {
     this.nodes = nodes
   }
 
-  update(dt: number, state: AnimState, walkSpeed = 0): void {
+  update(dt: number, state: AnimState, walkSpeed = 0, touchZone: TouchZone | null = null): void {
     this.t += dt
 
     if (state === 'stretching' && this.prevState !== 'stretching') this.stretchTimer = 0
@@ -84,7 +88,12 @@ export class KahluaAnimator {
     }
 
     // ── Blink ──────────────────────────────────────────────────────────────────
-    const slowBlink = state === 'idle_sit' || state === 'idle_loaf' || state === 'idle_knead'
+    const slowBlink =
+      this.blinkForcedSlow ||
+      state === 'idle_sit' ||
+      state === 'idle_loaf' ||
+      state === 'idle_knead' ||
+      state === 'pet_happy'
     this.updateBlink(dt, slowBlink)
 
     // ── Pose amounts ───────────────────────────────────────────────────────────
@@ -105,6 +114,8 @@ export class KahluaAnimator {
     this.applyStretch(this.stretchAmount, dt)
     this.applyGroom(this.groomAmount, t)
     this.applyKnead(dt, state)
+    this.applyPetHappy(dt, state, touchZone)
+    this.applyPetSwipe(dt, state)
 
     // ── Walk cycle ─────────────────────────────────────────────────────────────
     if ((state === 'walking' || state === 'walking_zoom') && walkSpeed > 0.01) {
@@ -123,7 +134,9 @@ export class KahluaAnimator {
       state !== 'idle_knead' &&
       state !== 'idle_loaf' &&
       state !== 'idle_groom' &&
-      state !== 'stretching'
+      state !== 'stretching' &&
+      state !== 'pet_happy' &&
+      state !== 'pet_swipe'
     ) {
       // Gently return legs to rest
       n.legGroupFL.rotation.x = lerp(n.legGroupFL.rotation.x, this.legRestRot, dt * 3)
@@ -215,6 +228,53 @@ export class KahluaAnimator {
     this.nodes.legGroupFR.rotation.x -= pressFR
   }
 
+  triggerSlowBlink(): void {
+    this.blinkForcedSlow = true
+    this.blinkPhase = 1
+    this.blinkTimer = 0
+  }
+
+  private applyPetHappy(dt: number, state: AnimState, touchZone: TouchZone | null): void {
+    const n = this.nodes
+    if (state !== 'pet_happy') {
+      n.neckGroup.rotation.y = lerp(n.neckGroup.rotation.y, 0, dt * 5)
+      return
+    }
+
+    const lean = touchZone === 'chin' ? 0.16 : touchZone === 'belly' ? 0.03 : 0.08
+    const headLift = touchZone === 'chin' ? 0.02 : 0.008
+    const pawTuck = touchZone === 'belly' ? -0.12 : -0.04
+
+    n.headGroup.rotation.x = lerp(n.headGroup.rotation.x, -lean, 0.12)
+    n.headGroup.rotation.z = lerp(n.headGroup.rotation.z, touchZone === 'head' ? -0.08 : 0, 0.12)
+    n.neckGroup.rotation.x = lerp(n.neckGroup.rotation.x, 0.12, 0.12)
+    n.neckGroup.rotation.y = lerp(n.neckGroup.rotation.y, touchZone === 'head' ? -0.12 : 0, 0.12)
+    n.headGroup.position.y = lerp(n.headGroup.position.y, 0.365 + headLift, 0.12)
+    n.tailBase.rotation.x = lerp(n.tailBase.rotation.x, 0.35, 0.08)
+    n.tailMid.rotation.z = lerp(n.tailMid.rotation.z, Math.sin(this.t * 3.5) * 0.18, 0.12)
+    n.legGroupFL.rotation.x = lerp(n.legGroupFL.rotation.x, pawTuck, 0.12)
+    n.legGroupFR.rotation.x = lerp(n.legGroupFR.rotation.x, pawTuck, 0.12)
+  }
+
+  private applyPetSwipe(dt: number, state: AnimState): void {
+    const n = this.nodes
+    if (state !== 'pet_swipe') {
+      n.neckGroup.rotation.y = lerp(n.neckGroup.rotation.y, 0, dt * 5)
+      return
+    }
+
+    const swipe = Math.sin(this.t * 18) * 0.45
+    n.headGroup.rotation.x = lerp(n.headGroup.rotation.x, 0.18, 0.18)
+    n.headGroup.rotation.z = lerp(n.headGroup.rotation.z, 0.16, 0.18)
+    n.neckGroup.rotation.x = lerp(n.neckGroup.rotation.x, -0.10, 0.18)
+    n.neckGroup.rotation.y = lerp(n.neckGroup.rotation.y, 0.2, 0.18)
+    n.earLeft.rotation.z = lerp(n.earLeft.rotation.z, -0.18, 0.2)
+    n.earRight.rotation.z = lerp(n.earRight.rotation.z, 0.18, 0.2)
+    n.legGroupFR.rotation.x = lerp(n.legGroupFR.rotation.x, -1.0 + swipe, 0.3)
+    n.legGroupFR.rotation.z = lerp(n.legGroupFR.rotation.z, -0.55, 0.25)
+    n.tailBase.rotation.x = lerp(n.tailBase.rotation.x, -0.15, 0.2)
+  }
+
   private updateBlink(dt: number, slow: boolean): void {
     this.blinkTimer += dt
 
@@ -237,6 +297,7 @@ export class KahluaAnimator {
         this.blinkPhase = 0
         this.blinkTimer = 0
         this.nextBlink = randomRange(3, 8)
+        this.blinkForcedSlow = false
       }
     }
   }

@@ -93,6 +93,10 @@ export class PlayerController {
     this.camera.position.y = this.currentEyeHeight
   }
 
+  get isLocked(): boolean {
+    return this.locked
+  }
+
   private isTypingIntoInput(target: EventTarget | null): boolean {
     return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
   }

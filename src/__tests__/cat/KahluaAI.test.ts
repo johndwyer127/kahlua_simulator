@@ -71,6 +71,45 @@ describe('KahluaAI — update return value', () => {
   })
 })
 
+describe('KahluaAI — pet interactions', () => {
+  it('enters the happy pet state after a head pet and gains affection', () => {
+    const ai = new KahluaAI()
+
+    const reaction = ai.tryPet('head')
+
+    expect(reaction).toBe('happy')
+    expect(ai.state).toBe('pet_happy')
+    expect(ai.activeTouchZone).toBe('head')
+    expect(ai.getAffection()).toBe(4)
+  })
+
+  it('prefers chin pets over head pets for affection gain', () => {
+    const ai = new KahluaAI()
+
+    ai.tryPet('chin')
+
+    expect(ai.getAffection()).toBe(5)
+  })
+
+  it('can trigger a belly swipe reaction', () => {
+    mockRandom(0.5, 0.5, 0.1)
+    const ai = new KahluaAI()
+
+    const reaction = ai.tryPet('belly')
+
+    expect(reaction).toBe('swipe')
+    expect(ai.state).toBe('pet_swipe')
+    expect(ai.activeTouchZone).toBe('belly')
+  })
+
+  it('ignores pet spam during the interaction cooldown', () => {
+    const ai = new KahluaAI()
+
+    expect(ai.tryPet('head')).toBe('happy')
+    expect(ai.tryPet('head')).toBeNull()
+  })
+})
+
 describe('KahluaAI — idle_stand transitions', () => {
   // Math.random call order in constructor:
   //   #1: stateTimeout field initializer → randomRange(3, 8)

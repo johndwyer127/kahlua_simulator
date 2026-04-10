@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { buildKahlua, KahluaNodes } from './KahluaGeometry'
 import { KahluaAnimator } from './KahluaAnimator'
 import { KahluaAI } from './KahluaAI'
-import { CAT_WALK_SPEED, CAT_ZOOM_SPEED } from '../constants'
+import { CAT_PET_REACH, CAT_WALK_SPEED, CAT_ZOOM_SPEED } from '../constants'
 import { AnimState } from './KahluaAnimator'
+import { pickTouchZoneHit, TouchZone } from './KahluaInteraction'
 
 export class Kahlua {
   readonly group: THREE.Group
@@ -39,11 +40,27 @@ export class Kahlua {
     this.group.position.z = this.ai.position.z
     this.group.rotation.y = this.ai.facingAngle
 
-    this.animator.update(dt, animState, this.ai.currentSpeed)
+    this.animator.update(dt, animState, this.ai.currentSpeed, this.ai.activeTouchZone)
   }
 
   setDebugState(state: AnimState | null): void {
     this.debugState = state
+  }
+
+  getPettableZone(ray: THREE.Ray, maxDistance = CAT_PET_REACH): TouchZone | null {
+    this.group.updateMatrixWorld(true)
+    const hit = pickTouchZoneHit(ray, this.group.matrixWorld)
+    if (!hit || hit.distance > maxDistance) return null
+    return hit.zone
+  }
+
+  tryPet(zone: TouchZone | null): boolean {
+    if (!zone) return false
+
+    const reaction = this.ai.tryPet(zone)
+    if (!reaction) return false
+    if (reaction === 'happy') this.animator.triggerSlowBlink()
+    return true
   }
 
   private getDebugSpeed(state: AnimState): number {

@@ -1,7 +1,16 @@
 import * as THREE from 'three'
-import { CAT_STRETCH_DURATION, CAT_WAYPOINTS, CAT_WALK_SPEED, CAT_ZOOM_SPEED } from '../constants'
+import {
+  CAT_PET_COOLDOWN,
+  CAT_PET_HAPPY_DURATION,
+  CAT_PET_SWIPE_DURATION,
+  CAT_STRETCH_DURATION,
+  CAT_WAYPOINTS,
+  CAT_WALK_SPEED,
+  CAT_ZOOM_SPEED,
+} from '../constants'
 import { randomRange, lerpAngle } from '../utils/MathUtils'
 import { AnimState } from './KahluaAnimator'
+import { TouchZone } from './KahluaInteraction'
 
 type CatState =
   | 'idle_stand'
@@ -12,18 +21,25 @@ type CatState =
   | 'stretching'
   | 'walking'
   | 'walking_zoom'
+  | 'pet_happy'
+  | 'pet_swipe'
+
+export type PetReaction = 'happy' | 'swipe'
 
 export class KahluaAI {
   state: CatState = 'idle_stand'
   position: THREE.Vector3
   facingAngle = 0
   currentSpeed = 0
+  activeTouchZone: TouchZone | null = null
 
   private timer = 0
   private stateTimeout = randomRange(3, 8)
   private targetWaypoint: THREE.Vector3 | null = null
   private waypointIdx = 0
   private kneadCheckDone = false
+  private petCooldown = 0
+  private affection = 0
 
   constructor(startX = 0, startZ = 0) {
     this.position = new THREE.Vector3(startX, 0, startZ)
@@ -32,6 +48,7 @@ export class KahluaAI {
 
   update(dt: number): AnimState {
     this.timer += dt
+    this.petCooldown = Math.max(this.petCooldown - dt, 0)
 
     switch (this.state) {
       case 'idle_stand':
@@ -127,9 +144,40 @@ export class KahluaAI {
           this.transition('idle_stand', randomRange(3, 8))
         }
         break
+
+      case 'pet_happy':
+      case 'pet_swipe':
+        this.currentSpeed = 0
+        if (this.timer >= this.stateTimeout) {
+          this.transition('idle_stand', randomRange(2, 5))
+        }
+        break
     }
 
     return this.state as AnimState
+  }
+
+  tryPet(zone: TouchZone): PetReaction | null {
+    if (this.petCooldown > 0) return null
+
+    this.activeTouchZone = zone
+    this.targetWaypoint = null
+    this.currentSpeed = 0
+    this.petCooldown = CAT_PET_COOLDOWN
+
+    if (zone === 'belly' && Math.random() < 0.35) {
+      this.affection = Math.max(this.affection - 1, 0)
+      this.transition('pet_swipe', CAT_PET_SWIPE_DURATION)
+      return 'swipe'
+    }
+
+    this.affection = Math.min(this.affection + this.getAffectionGain(zone), 100)
+    this.transition('pet_happy', CAT_PET_HAPPY_DURATION)
+    return 'happy'
+  }
+
+  getAffection(): number {
+    return this.affection
   }
 
   private transition(next: CatState, timeout: number): void {
@@ -137,6 +185,7 @@ export class KahluaAI {
     this.timer = 0
     this.stateTimeout = timeout
     this.kneadCheckDone = false
+    if (next !== 'pet_happy' && next !== 'pet_swipe') this.activeTouchZone = null
   }
 
   private pickNextWaypoint(): void {
@@ -148,5 +197,11 @@ export class KahluaAI {
     this.waypointIdx = idx
     const [x, z] = CAT_WAYPOINTS[idx]
     this.targetWaypoint = new THREE.Vector3(x, 0, z)
+  }
+
+  private getAffectionGain(zone: TouchZone): number {
+    if (zone === 'chin') return 5
+    if (zone === 'head') return 4
+    return 2
   }
 }

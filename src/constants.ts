@@ -16,6 +16,10 @@ export const CAT_ZOOM_SPEED = 1.8
 export const CAT_STRETCH_DURATION = 1.5
 export const CAT_SLOW_BLINK_T = 0.30
 export const CAT_FAST_BLINK_T = 0.06
+export const CAT_PET_REACH = 1.85
+export const CAT_PET_HAPPY_DURATION = 1.6
+export const CAT_PET_SWIPE_DURATION = 0.7
+export const CAT_PET_COOLDOWN = 0.35
 
 // Colors — room
 export const COLOR_FLOOR        = 0xC8A96E

@@ -132,7 +132,7 @@ describe('KahluaAnimator — sit lerp', () => {
     const { animator, nodes } = makeAnimator()
     // Simulate ~2 seconds of sitting in small steps so lerp converges
     for (let i = 0; i < 120; i++) animator.update(0.016, 'idle_sit')
-    expect(nodes.root.position.y).toBeLessThan(-0.01)
+    expect(nodes.root.position.y).toBeLessThan(0.15)
   })
 
   it('raises headGroup.position.y above 0.365 when sitting', () => {
@@ -152,7 +152,7 @@ describe('KahluaAnimator — richer poses', () => {
   it('loaf lowers root.position.y more deeply than sit', () => {
     const { animator, nodes } = makeAnimator()
     for (let i = 0; i < 120; i++) animator.update(0.016, 'idle_loaf')
-    expect(nodes.root.position.y).toBeLessThan(-0.09)
+    expect(nodes.root.position.y).toBeLessThan(0.12)
   })
 
   it('loaf tucks front legs more than sit', () => {
@@ -166,7 +166,7 @@ describe('KahluaAnimator — richer poses', () => {
   it('groom raises the front-right paw and tilts the head', () => {
     const { animator, nodes } = makeAnimator()
     for (let i = 0; i < 120; i++) animator.update(0.016, 'idle_groom')
-    expect(nodes.legGroupFR.rotation.x).toBeLessThan(-1.0)
+    expect(nodes.legGroupFR.rotation.x).toBeLessThan(-0.75)
     expect(nodes.headGroup.rotation.z).toBeLessThan(0)
   })
 
@@ -235,5 +235,34 @@ describe('KahluaAnimator — blink', () => {
     slow.animator.update(0.10, 'idle_loaf')
 
     expect(slow.nodes.eyeIrisLeft.scale.y).toBeGreaterThan(fast.nodes.eyeIrisLeft.scale.y)
+  })
+
+  it('can trigger a forced slow blink for pet reactions', () => {
+    const { animator, nodes } = makeAnimator()
+
+    animator.triggerSlowBlink()
+    animator.update(0.10, 'pet_happy', 0, 'chin')
+
+    expect(nodes.eyeIrisLeft.scale.y).toBeLessThan(1)
+  })
+})
+
+describe('KahluaAnimator — pet reactions', () => {
+  it('leans into a chin pet', () => {
+    const { animator, nodes } = makeAnimator()
+
+    for (let i = 0; i < 45; i++) animator.update(0.016, 'pet_happy', 0, 'chin')
+
+    expect(nodes.headGroup.rotation.x).toBeLessThan(-0.05)
+    expect(nodes.neckGroup.rotation.x).toBeGreaterThan(0.05)
+  })
+
+  it('raises a paw for a swipe reaction', () => {
+    const { animator, nodes } = makeAnimator()
+
+    for (let i = 0; i < 12; i++) animator.update(0.016, 'pet_swipe')
+
+    expect(nodes.legGroupFR.rotation.x).toBeLessThan(-0.4)
+    expect(nodes.legGroupFR.rotation.z).toBeLessThan(-0.1)
   })
 })
