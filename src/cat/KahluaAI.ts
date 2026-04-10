@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import {
+  CAT_COLLISION_CENTER_Y,
+  CAT_COLLISION_HEIGHT,
+  CAT_COLLISION_RADIUS,
   CAT_PET_COOLDOWN,
   CAT_PET_HAPPY_DURATION,
   CAT_PET_SWIPE_DURATION,
@@ -8,6 +11,7 @@ import {
   CAT_WALK_SPEED,
   CAT_ZOOM_SPEED,
 } from '../constants'
+import { CollisionWorld } from '../collision/CollisionWorld'
 import { randomRange, lerpAngle } from '../utils/MathUtils'
 import { AnimState } from './KahluaAnimator'
 import { TouchZone } from './KahluaInteraction'
@@ -40,9 +44,11 @@ export class KahluaAI {
   private kneadCheckDone = false
   private petCooldown = 0
   private affection = 0
+  private collision: CollisionWorld | null
 
-  constructor(startX = 0, startZ = 0) {
+  constructor(startX = 0, startZ = 0, collision: CollisionWorld | null = null) {
     this.position = new THREE.Vector3(startX, 0, startZ)
+    this.collision = collision
     this.waypointIdx = Math.floor(Math.random() * CAT_WAYPOINTS.length)
   }
 
@@ -128,8 +134,20 @@ export class KahluaAI {
             // Move toward waypoint
             const dir = toTarget.normalize()
             const move = Math.min(speed * dt, dist)
-            this.position.addScaledVector(dir, move)
-            this.currentSpeed = speed
+            const delta = dir.multiplyScalar(move)
+            const safeDelta = this.collision
+              ? this.collision.sweep(
+                  new THREE.Vector3(this.position.x, CAT_COLLISION_CENTER_Y, this.position.z),
+                  CAT_COLLISION_RADIUS,
+                  delta,
+                  {
+                    bottomOffset: CAT_COLLISION_CENTER_Y,
+                    height: CAT_COLLISION_HEIGHT,
+                  }
+                )
+              : delta
+            this.position.add(safeDelta)
+            this.currentSpeed = safeDelta.lengthSq() > 1e-6 ? speed : 0
 
             // Smooth rotation to face direction of travel
             const targetAngle = Math.atan2(dir.x, dir.z)

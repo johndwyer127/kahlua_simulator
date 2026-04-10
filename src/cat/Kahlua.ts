@@ -3,6 +3,7 @@ import { buildKahlua, KahluaNodes } from './KahluaGeometry'
 import { KahluaAnimator } from './KahluaAnimator'
 import { KahluaAI } from './KahluaAI'
 import { CAT_PET_REACH, CAT_WALK_SPEED, CAT_ZOOM_SPEED } from '../constants'
+import { CollisionWorld } from '../collision/CollisionWorld'
 import { AnimState } from './KahluaAnimator'
 import { pickTouchZoneHit, TouchZone } from './KahluaInteraction'
 
@@ -13,7 +14,7 @@ export class Kahlua {
   private ai: KahluaAI
   private debugState: AnimState | null = null
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, collision: CollisionWorld) {
     this.nodes = buildKahlua()
     this.group = this.nodes.root
     this.group.castShadow = true
@@ -22,7 +23,7 @@ export class Kahlua {
     this.group.position.set(0, 0.21, 0)
 
     this.animator = new KahluaAnimator(this.nodes)
-    this.ai = new KahluaAI(0, 0)
+    this.ai = new KahluaAI(0, 0, collision)
 
     scene.add(this.group)
   }

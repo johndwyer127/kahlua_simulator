@@ -36,7 +36,7 @@ export class App {
     this.camera.rotation.order = 'YXZ'
 
     this.world = new World(this.collision)
-    this.kahlua = new Kahlua(this.world.scene)
+    this.kahlua = new Kahlua(this.world.scene, this.collision)
     this.player = new PlayerController(
       this.camera,
       this.collision,

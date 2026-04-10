@@ -13,6 +13,9 @@ export const MOUSE_SENSITIVITY = 0.002
 // Cat
 export const CAT_WALK_SPEED = 0.6
 export const CAT_ZOOM_SPEED = 1.8
+export const CAT_COLLISION_RADIUS = 0.14
+export const CAT_COLLISION_CENTER_Y = 0.22
+export const CAT_COLLISION_HEIGHT = 0.32
 export const CAT_STRETCH_DURATION = 1.5
 export const CAT_SLOW_BLINK_T = 0.30
 export const CAT_FAST_BLINK_T = 0.06

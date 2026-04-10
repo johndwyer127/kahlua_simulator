@@ -1,5 +1,10 @@
 import * as THREE from 'three'
 
+interface SweepVolume {
+  bottomOffset?: number
+  height?: number
+}
+
 export class CollisionWorld {
   private boxes: THREE.Box3[] = []
 
@@ -16,13 +21,20 @@ export class CollisionWorld {
    * Simple axis-separated AABB sweep for a sphere (radius) moving by delta.
    * Resolves X and Z independently — sufficient for first-person room navigation.
    */
-  sweep(origin: THREE.Vector3, radius: number, delta: THREE.Vector3): THREE.Vector3 {
+  sweep(
+    origin: THREE.Vector3,
+    radius: number,
+    delta: THREE.Vector3,
+    volume: SweepVolume = {}
+  ): THREE.Vector3 {
     const result = delta.clone()
+    const bottomOffset = volume.bottomOffset ?? 0.1
+    const height = volume.height ?? 1.8
 
     // Player bounding box at proposed position
     const playerBox = new THREE.Box3(
-      new THREE.Vector3(origin.x - radius, origin.y - 0.1, origin.z - radius),
-      new THREE.Vector3(origin.x + radius, origin.y + 1.8,  origin.z + radius)
+      new THREE.Vector3(origin.x - radius, origin.y - bottomOffset, origin.z - radius),
+      new THREE.Vector3(origin.x + radius, origin.y + height, origin.z + radius)
     )
 
     // Try X

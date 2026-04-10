@@ -140,3 +140,48 @@ describe('CollisionWorld — wall sliding', () => {
     expect(result.z).toBe(0)
   })
 })
+
+describe('CollisionWorld — custom sweep volume', () => {
+  it('lets a low mover slide over the floor while still hitting furniture', () => {
+    const world = new CollisionWorld()
+    world.addBox(new THREE.Box3(
+      new THREE.Vector3(-4, -0.5, -4),
+      new THREE.Vector3(4, 0, 4),
+    ))
+    world.addBox(new THREE.Box3(
+      new THREE.Vector3(-0.5, 0, 0.3),
+      new THREE.Vector3(0.5, 0.6, 1.2),
+    ))
+
+    const result = world.sweep(
+      new THREE.Vector3(0, 0.22, 0),
+      0.14,
+      new THREE.Vector3(0, 0, 0.5),
+      { bottomOffset: 0.22, height: 0.32 }
+    )
+
+    expect(result.x).toBeCloseTo(0)
+    expect(result.z).toBe(0)
+  })
+
+  it('keeps a cat-sized lane open between couch and coffee table', () => {
+    const world = new CollisionWorld()
+    world.addBox(new THREE.Box3(
+      new THREE.Vector3(-1.35, 0, -2.9),
+      new THREE.Vector3(1.35, 1.0, -1.85),
+    ))
+    world.addBox(new THREE.Box3(
+      new THREE.Vector3(-0.55, 0, -1.4),
+      new THREE.Vector3(0.55, 0.5, -0.8),
+    ))
+
+    const result = world.sweep(
+      new THREE.Vector3(0.8, 0.22, -1.625),
+      0.14,
+      new THREE.Vector3(-0.25, 0, 0),
+      { bottomOffset: 0.22, height: 0.32 }
+    )
+
+    expect(result.x).toBeCloseTo(-0.25)
+  })
+})

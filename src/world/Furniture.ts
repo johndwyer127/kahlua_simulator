@@ -75,8 +75,8 @@ export class Furniture {
     g.position.set(0, 0, -ROOM_D / 2 + 0.7)
 
     collision.addBox(new THREE.Box3(
-      new THREE.Vector3(-1.2, 0, -ROOM_D / 2 + 0.1),
-      new THREE.Vector3( 1.2, 1.0, -ROOM_D / 2 + 1.3)
+      new THREE.Vector3(-1.35, 0, -ROOM_D / 2 + 0.1),
+      new THREE.Vector3( 1.35, 1.0, -ROOM_D / 2 + 1.15)
     ))
     return g
   }
